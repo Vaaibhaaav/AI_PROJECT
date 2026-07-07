@@ -1,15 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { useAppStore } from "@/store/useAppStore";
 import { Activity, CreditCard, DollarSign, History, AlertCircle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { useAppStore } from "@/store/useAppStore";
 
 export default function InputForm() {
-  const { setUserPrediction } = useAppStore();
+  // Using local state to manage the prediction without the external store dependency
+  const {userPrediction, setUserPrediction} = useAppStore();
   const [loading, setLoading] = useState(false);
 
-  // 5 fields
   const [formData, setFormData] = useState({
     totalBalance: "",
     recentSpending: "",
@@ -23,7 +23,7 @@ export default function InputForm() {
   };
 
   const handleSimulateAPI = async () => {
-    // Basic validation
+    // 1. Validation
     if (Object.values(formData).some(val => val === "")) {
       toast.error("Please fill in all financial metrics.");
       return;
@@ -31,36 +31,62 @@ export default function InputForm() {
 
     setLoading(true);
     
-    // Simulate FastAPI Latency
-    await new Promise(resolve => setTimeout(resolve, 1500));
-    
-    // Mock logic based on OverdueCount & Balance/Limit ratio
-    const balance = parseFloat(formData.totalBalance);
-    const limit = parseFloat(formData.creditLimit);
-    const overdues = parseInt(formData.overdueCount);
-    
-    const utilRatio = limit > 0 ? balance / limit : 1;
-    let score = 85; // Base high score
-    
-    score -= (utilRatio * 30); // Higher utilization drops score
-    score -= (overdues * 15); // Overdues drop score significantly
-    
-    score = Math.max(0, Math.min(100, Math.round(score)));
-    
-    let category: 'Safe' | 'Warning' | 'High Risk' = 'Safe';
-    let explanation = "Your financial metrics indicate a healthy credit profile with low risk of default.";
-    
-    if (score < 40) {
-      category = 'High Risk';
-      explanation = "High credit utilization and past overdues strongly signal potential default risk.";
-    } else if (score < 70) {
-      category = 'Warning';
-      explanation = "Moderate utilization or recent spending patterns suggest building risk exposure.";
-    }
+    try {
+      // 2. Map React state to FastAPI Pydantic schema
+      const payload = {
+        balance: parseFloat(formData.totalBalance),
+        spend: parseFloat(formData.recentSpending),
+        limit: parseFloat(formData.creditLimit),
+        on_time_months: parseFloat(formData.paymentHistory),
+        overdues: parseFloat(formData.overdueCount)
+      };
 
-    setUserPrediction({ score, category, explanation });
-    setLoading(false);
-    toast.success("Risk analysis complete!");
+      // 3. Make the actual API call
+      const response = await fetch("http://127.0.0.1:8000/lite/analyze", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to connect to FinPilot risk engine.");
+      }
+
+      const data = await response.json();
+
+      // 4. Transform backend response for the UI store
+      // The backend returns a decimal risk probability (e.g., 0.85 = 85% Risk).
+      const riskPercentage = Math.round(data.risk_score * 100); 
+      
+      // Map backend personas ("Safe", "Moderate", "High Risk") to UI categories
+      let category: 'Safe' | 'Warning' | 'High Risk' = 'Safe';
+      let explanation = "Your financial metrics indicate a healthy credit profile with low risk of default.";
+
+      if (data.persona === "High Risk") {
+        category = 'High Risk';
+        explanation = "High credit utilization (debt vs. limit) and past overdues strongly signal potential default risk.";
+      } else if (data.persona === "Moderate") {
+        category = 'Warning';
+        explanation = "Moderate utilization or recent spending patterns suggest building risk exposure.";
+      }
+
+      // 5. Update local state to trigger the charts/gauges
+      setUserPrediction({ 
+        score: riskPercentage, 
+        category: category, 
+        explanation: explanation 
+      });
+      
+      toast.success("AI Risk analysis complete!");
+
+    } catch (error: any) {
+      console.error(error);
+      toast.error(error.message || "An error occurred during analysis.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -73,7 +99,7 @@ export default function InputForm() {
       <div className="space-y-4">
         {/* Total Balance */}
         <div className="space-y-1.5">
-          <label className="text-sm text-white/70 font-medium ml-1">Current total balance?</label>
+          <label className="text-sm text-white/70 font-medium ml-1">Current outstanding balance (Debt)?</label>
           <div className="relative">
             <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" />
             <input 
@@ -145,9 +171,39 @@ export default function InputForm() {
       >
         <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out" />
         <span className="relative z-10 flex items-center gap-2">
-          {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Check My Score"}
+          {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Check My Risk Profile"}
         </span>
       </button>
+
+      {/* Conditionally render prediction for preview purposes */}
+      {userPrediction && (
+        <div className="mt-6 p-5 bg-white/5 border border-white/10 rounded-xl shadow-lg">
+          <h3 className="text-lg font-medium text-white mb-4 border-b border-white/10 pb-2">Analysis Result</h3>
+          
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <p className="text-sm text-white/50 mb-1">Risk Probability</p>
+              <p className="text-3xl font-bold text-white">{userPrediction.score}%</p>
+            </div>
+            <div className="text-right">
+              <p className="text-sm text-white/50 mb-1">Category</p>
+              <p className={`text-xl font-bold ${
+                userPrediction.category === 'Safe' ? 'text-green-400' : 
+                userPrediction.category === 'Warning' ? 'text-yellow-400' : 
+                'text-red-400'
+              }`}>
+                {userPrediction.category}
+              </p>
+            </div>
+          </div>
+          
+          <div className="bg-black/20 p-3 rounded-lg border border-white/5">
+            <p className="text-sm text-white/70 leading-relaxed">
+              {userPrediction.explanation}
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

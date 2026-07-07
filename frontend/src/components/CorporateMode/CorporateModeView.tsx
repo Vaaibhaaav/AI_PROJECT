@@ -3,8 +3,9 @@
 import { useAppStore } from "@/store/useAppStore";
 import CsvUploader from "./CsvUploader";
 import ResultsTable from "./ResultsTable";
-import TrendPlotter from "./TrendPlotter";
-import FeatureMap from "./FeatureMap";
+import TrajectoryMatrix from "./TrajectoryMatrix";
+import TemporalHeatmap from "./TemporalHeatmap";
+import RecoverySpotlight from "./RecoverySpotlight";
 import { useState } from "react";
 import { CorporateRow } from "@/store/useAppStore";
 import { motion, AnimatePresence } from "framer-motion";
@@ -33,8 +34,11 @@ export default function CorporateModeView() {
                   exit={{ opacity: 0, scale: 0.95 }}
                   className="space-y-6 flex flex-col w-full"
                 >
-                  <TrendPlotter data={selectedUser} />
-                  <FeatureMap data={selectedUser} />
+                  <TemporalHeatmap data={selectedUser} />
+                  <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 w-full flex-1 min-h-[300px]">
+                    <TrajectoryMatrix />
+                    <RecoverySpotlight />
+                  </div>
                 </motion.div>
               ) : (
                 <motion.div

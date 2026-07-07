@@ -2,7 +2,7 @@
 
 import { useState, useCallback } from "react";
 import { useDropzone } from "react-dropzone";
-import { useAppStore } from "@/store/useAppStore";
+import { useAppStore, CorporateRow } from "@/store/useAppStore";
 import { UploadCloud, FileType, Database } from "lucide-react";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
@@ -24,45 +24,35 @@ export default function CsvUploader() {
     setUploading(true);
     setProgress(0);
 
-    // Simulate Temporal Audit processing
+    const formData = new FormData();
+    formData.append("file", file);
+
     const interval = setInterval(() => {
-      setProgress(p => {
-        if (p >= 100) {
-          clearInterval(interval);
-          finishUpload();
-          return 100;
-        }
-        return p + Math.floor(Math.random() * 15) + 5; // Random increments
-      });
-    }, 200);
+      setProgress(p => Math.min(p + Math.random() * 10, 95));
+    }, 300);
+
+    fetch("http://127.0.0.1:8000/corporate/analyze", {
+      method: "POST",
+      body: formData,
+    })
+      .then(res => {
+        if (!res.ok) throw new Error("Processing failed");
+        return res.json();
+      })
+      .then(data => {
+        const sortedData = data.results.sort((a: any, b: any) => b.risk_score - a.risk_score);
+        setCorporateData(sortedData);
+        setProgress(100);
+        setTimeout(() => setUploading(false), 300);
+        toast.success("Temporal audit generated successfully.");
+      })
+      .catch(e => {
+        toast.error(String(e));
+        setUploading(false);
+      })
+      .finally(() => clearInterval(interval));
 
   }, []);
-
-  const finishUpload = () => {
-    setTimeout(() => {
-      // Generate some mock corporate data
-      const mockData = Array.from({ length: 15 }).map((_, i) => ({
-        customer_id: `CORP-${Math.floor(1000 + Math.random() * 9000)}-${i}`,
-        probability_of_default: Math.random(), // 0 to 1
-        trend: Math.random() > 0.5 ? 'up' : 'down' as 'up' | 'down',
-        p2_sequence: Array.from({ length: 13 }).map(() => Math.random()),
-        shap_values: {
-          "Liquidity Ratio": (Math.random() - 0.5) * 2,
-          "Debt-to-Equity": (Math.random() - 0.5) * 2,
-          "Cash Flow Volatility": (Math.random() - 0.5) * 2,
-          "Macro Exposure": (Math.random() - 0.5) * 2,
-          "Sector Risk": (Math.random() - 0.5) * 2
-        }
-      }));
-
-      // Sort by highest risk
-      mockData.sort((a, b) => b.probability_of_default - a.probability_of_default);
-
-      setCorporateData(mockData);
-      setUploading(false);
-      toast.success("Temporal audit generated successfully.");
-    }, 500);
-  };
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({ 
     onDrop, 
@@ -93,21 +83,27 @@ export default function CsvUploader() {
           </div>
         </div>
       ) : (
-        <div className="glass-panel p-10 flex flex-col items-center justify-center">
-          <Database className="w-12 h-12 text-blue-500 animate-[pulse_2s_cubic-bezier(0.4,0,0.6,1)_infinite] mb-6" />
-          <h3 className="text-lg font-medium text-white mb-2">Simulating Temporal Audit...</h3>
-          <p className="text-sm text-white/50 mb-8 font-mono text-center">Processing 13-month predictive sequences and SHAP temporal dependencies.</p>
+        <div className="glass-panel p-10 flex flex-col items-center justify-center min-h-[300px]">
+          <Database className="w-12 h-12 text-zinc-500 animate-pulse mb-6" />
+          <h3 className="text-lg font-medium text-white mb-2">Analyzing Temporal Sequences...</h3>
+          <p className="text-sm text-zinc-400 mb-8 font-mono text-center">Applying Power Blend ensemble across Transformer and LightGBM models.</p>
           
-          <div className="w-full max-w-md bg-black/50 rounded-full h-2.5 mb-2 overflow-hidden relative">
+          <div className="w-full max-w-sm space-y-4 mb-4">
+            <div className="h-6 bg-white/5 rounded w-full animate-pulse"></div>
+            <div className="h-6 bg-white/5 rounded w-5/6 mx-auto animate-pulse"></div>
+            <div className="h-6 bg-white/5 rounded w-4/6 mx-auto animate-pulse"></div>
+          </div>
+          
+          <div className="w-full max-w-md bg-black/50 rounded-full h-1.5 mt-4 overflow-hidden relative">
             <motion.div 
-              className="bg-blue-500 h-2.5 rounded-full relative"
+              className="bg-white/40 h-1.5 rounded-full relative"
               initial={{ width: 0 }}
               animate={{ width: `${Math.min(100, progress)}%` }}
               transition={{ ease: "linear" }}
             >
             </motion.div>
           </div>
-          <div className="flex justify-between w-full max-w-md text-xs font-mono text-white/40">
+          <div className="mt-2 flex justify-between w-full max-w-md text-xs font-mono text-zinc-500">
             <span>PROCESSING</span>
             <span>{Math.min(100, Math.round(progress))}%</span>
           </div>

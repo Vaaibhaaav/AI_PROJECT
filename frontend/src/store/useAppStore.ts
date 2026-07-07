@@ -10,10 +10,14 @@ export interface UserPredictionResult {
 
 export interface CorporateRow {
   customer_id: string;
-  probability_of_default: number;
-  trend: 'up' | 'down';
-  p2_sequence: number[]; // 13 months
-  shap_values: Record<string, number>; // Features mapped to SHAP values
+  risk_score: number;
+  persona: 'Stable' | 'Spiraling' | 'Recovering';
+  interpretation_confidence: number;
+  temporal_attention: number[];
+  supporting_metrics: {
+    p2_slope: number;
+    volatility_index: number;
+  };
 }
 
 interface AppState {
