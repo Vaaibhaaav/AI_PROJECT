@@ -18,7 +18,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className={`${inter.className} min-h-screen flex flex-col antialiased bg-black text-white selection:bg-blue-500/30`}>
+      <body suppressHydrationWarning className={`${inter.className} min-h-screen flex flex-col antialiased bg-black text-white selection:bg-blue-500/30`}>
         <Navbar />
         <main className="flex-1 flex flex-col relative z-0">
           {children}

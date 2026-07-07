@@ -4,3 +4,9 @@ pytorch-lightning
 lightgbm
 shap
 optuna
+fastapi
+uvicorn
+numpy
+pandas
+torch
+scikit-learn
